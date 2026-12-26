@@ -17,11 +17,11 @@ async function live() {
     upload: async (file) => { const ext = { 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm' }[file.type], path = `${crypto.randomUUID()}.${ext}`; ok(await sb.storage.from('media').upload(path, file, { contentType: file.type, cacheControl: '31536000' })); return sb.storage.from('media').getPublicUrl(path).data.publicUrl; },
   };
 }
-const toast = (m) => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3500); };
+const toast = (m) => { const e = $('#toast'); if (e.showPopover) { e.popover = 'manual'; if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); } /* stays above an open dialog */ e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3500); };
 const dlg = $('#dlg'), modal = (h) => { dlg.innerHTML = `<button class="x" aria-label="Fermer">×</button>${h}`; $('.x', dlg).onclick = () => dlg.close(); if (!dlg.open) dlg.showModal(); return dlg; };
 const when = (d) => new Date(d).toLocaleString('fr-FR', { timeZone: 'Africa/Tunis', weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 const day = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Africa/Tunis' });
-const wa = (p, text) => { const n = p.replace(/\D/g, ''); return `<a class="b wa" target="_blank" rel="noopener" href="https://wa.me/${n.length === 8 ? '216' + n : n}?text=${encodeURIComponent(text)}">WhatsApp</a>`; };
+const wa = (p, text) => { const n = p.replace(/\D/g, ''); return !n ? '' : `<a class="b wa" target="_blank" rel="noopener" href="https://wa.me/${n.length === 8 ? '216' + n : n}?text=${encodeURIComponent(text)}">WhatsApp</a>`; };
 // Phones shoot 5 MB photos: shrink to 1600 px webp before upload.
 async function shrink(file) {
   if (file.type.startsWith('video/')) { if (file.size > 20e6 || !/mp4|webm/.test(file.type)) throw new Error('vidéo MP4 ou WebM de 20 Mo maximum'); return file; }
@@ -58,7 +58,7 @@ async function floor() {
   svg.onkeydown = (e) => { const g = e.target.closest('.spot'), d = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[e.key]; if (!g) return; if (d) { e.preventDefault(); const r = of(g); put(g, r, +r.x + d[0], +r.y + d[1]); clearTimeout(g.t); g.t = setTimeout(() => keep(r), 500); } else if (e.key === 'Enter') open(of(g)); };
 }
 async function printQR(tabs) {
-  const { catQR } = await import('./qr.js'); $('#print').innerHTML = tabs.sort((a, b) => a.no - b.no).map((r) => `<div>${catQR(`${location.origin}/?table=${r.no}`)}<h2>Table ${r.no}</h2><p>Scannez, commandez, on arrive.</p></div>`).join('');
+  const { catQR } = await import('./qr.js'); $('#print').innerHTML = (await Promise.all(tabs.sort((a, b) => a.no - b.no).map(async (r) => `<div>${await catQR(`${location.origin}/?table=${r.no}`)}<h2>Table ${r.no}</h2><p>Scannez, commandez, on arrive.</p></div>`))).join('');
   await document.fonts.load('40px Lalezar'); print();
 }
 async function table(t) {
@@ -68,7 +68,7 @@ async function table(t) {
   $('.rows').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; const r = rows[b.dataset.i]; ({ edit: () => edit(t, r), flag: () => act(b, async () => { await db.save(t, { id: r.id, [F.flag]: !r[F.flag] }); await table(t); }), share: () => act(b, () => shareIt(F.share(r))), guests: () => act(b, () => guests(r)) })[b.dataset.k](); };
 }
 async function shareIt(o) { const { share } = await import('./share.js'); if ((await share(o)) === 'saved') toast('Image enregistrée et lien copié. Publiez-la sur Instagram.'); }
-async function guests(ev) { const g = (await db.list('event_guests')).filter((x) => x.event_id === ev.id); modal(`<h2>${esc(ev.title)}</h2><div class="rows">${g.map((x) => `<article><div><b>${esc(x.name)}</b><small>${esc(x.phone)}</small></div>${wa(x.phone, `Bonjour ${x.name}, on vous attend pour ${ev.title}, ${when(ev.starts_at)}. Garfield Coffee Shop`)}</article>`).join('') || '<p>Pas encore d’inscrits.</p>'}</div>`); }
+async function guests(ev) { const g = (await db.list('event_guests')).filter((x) => x.event_id === ev.id); modal(`<h2>${esc(ev.title)}</h2><div class="rows">${g.map((x) => `<article><div><b>${esc(x.name)}</b><small>${esc(x.phone) || 'sans numéro'}</small></div>${wa(x.phone, `Bonjour ${x.name}, on vous attend pour ${ev.title}, ${when(ev.starts_at)}. Garfield Coffee Shop`)}</article>`).join('') || '<p>Pas encore d’inscrits.</p>'}</div>`); }
 async function act(btn, fn) { btn.disabled = true; try { await fn(); } catch (e) { toast(say(e)); } finally { btn.disabled = false; } }
 const local = (d) => { const x = new Date(d || Date.now() + 864e5); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
 function edit(t, r, def, place) {
@@ -104,7 +104,7 @@ async function poll() {
 }
 function orders(open, all) {
   const done = all.filter((o) => o.status === 'done' && day(o.created_at) === day(Date.now()));
-  main(`<header><h1>Commandes</h1><p>Aujourd'hui : <b>${done.length}</b> servies, <b>${dt(done.reduce((s, o) => s + Number(o.total), 0))}</b></p></header><div class="cols">${Object.entries(COL).map(([s, l]) => `<section class="s-${s}"><h2>${l} <b>${open.filter((o) => o.status === s).length}</b></h2>${open.filter((o) => o.status === s).reverse().map((o) => `<article><div class="oh"><b>#${o.num}</b><strong>${o.kind === 'table' ? 'Table ' + o.table_no : 'À emporter'}</strong><small>${Math.max(0, Math.round((Date.now() - new Date(o.created_at)) / 6e4))} min</small></div><ul>${o.items.map((i) => `<li><b>${i.qty}×</b> ${esc(i.name)}</li>`).join('')}</ul>${o.note ? `<p class="note">${esc(o.note)}</p>` : ''}<p>${esc(o.name)} · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · <b>${dt(o.total)}</b></p><div class="foot"><button class="b" data-id="${o.id}" data-s="cancelled">Annuler</button><button class="b pri" data-id="${o.id}" data-s="${NEXT[s][0]}">${NEXT[s][1]}</button></div></article>`).join('') || '<p class="mute">Vide</p>'}</section>`).join('')}</div>`);
+  main(`<header><h1>Commandes</h1><p>Aujourd'hui : <b>${done.length}</b> servies, <b>${dt(done.reduce((s, o) => s + Number(o.total), 0))}</b></p></header><div class="cols">${Object.entries(COL).map(([s, l]) => `<section class="s-${s}"><h2>${l} <b>${open.filter((o) => o.status === s).length}</b></h2>${open.filter((o) => o.status === s).reverse().map((o) => `<article><div class="oh"><b>#${o.num}</b><strong>${o.kind === 'table' ? (o.table_no ? 'Table ' + o.table_no : 'Sur place, au nom') : 'À emporter'}</strong><small>${Math.max(0, Math.round((Date.now() - new Date(o.created_at)) / 6e4))} min</small></div><ul>${o.items.map((i) => `<li><b>${i.qty}×</b> ${esc(i.name)}</li>`).join('')}</ul>${o.note ? `<p class="note">${esc(o.note)}</p>` : ''}<p>${esc(o.name)} · ${o.phone ? `<a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · ` : ''} <b>${dt(o.total)}</b></p><div class="foot"><button class="b" data-id="${o.id}" data-s="cancelled">Annuler</button><button class="b pri" data-id="${o.id}" data-s="${NEXT[s][0]}">${NEXT[s][1]}</button></div></article>`).join('') || '<p class="mute">Vide</p>'}</section>`).join('')}</div>`);
   $('.cols').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b && (b.dataset.s !== 'cancelled' || confirm('Annuler cette commande ?'))) act(b, async () => { await db.save('orders', { id: b.dataset.id, status: b.dataset.s }); await poll(); }); };
 }
 
@@ -113,7 +113,7 @@ const ST = { new: 'À confirmer', confirmed: 'Confirmée', done: 'Venue', cancel
 async function books() {
   const live = (r) => ['new', 'confirmed'].includes(r.status);
   const rows = (await db.list('reservations', 'at', false, 300)).filter((r) => new Date(r.at) > Date.now() - 864e5).reverse();
-  main(`<header><h1>Réservations</h1></header><div class="rows">${rows.map((r) => `<article class="r-${r.status}"><div><b>${when(r.at)} · ${r.people} pers.${r.table_no ? ` · Table ${r.table_no}` : ''}</b>${live(r) && r.table_no && rows.some((o) => o !== r && live(o) && o.table_no === r.table_no && Math.abs(new Date(o.at) - new Date(r.at)) < 54e5) ? '<strong class="err">Table réservée deux fois à cette heure</strong>' : ''}<small>${esc(r.name)} · ${esc(r.phone)}${r.note ? ' · ' + esc(r.note) : ''}</small></div><select data-id="${r.id}" aria-label="Statut">${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${l}</option>`).join('')}</select><span>${wa(r.phone, `Bonjour ${r.name}, votre table${r.table_no ? ` n° ${r.table_no}` : ''} pour ${r.people} chez Garfield Coffee Shop est confirmée : ${when(r.at)}. À bientôt !`)}</span></article>`).join('') || '<p>Aucune réservation à venir.</p>'}</div>`);
+  main(`<header><h1>Réservations</h1></header><div class="rows">${rows.map((r) => `<article class="r-${r.status}"><div><b>${when(r.at)} · ${r.people} pers.${r.table_no ? ` · Table ${r.table_no}` : ''}</b>${live(r) && r.table_no && rows.some((o) => o !== r && live(o) && o.table_no === r.table_no && Math.abs(new Date(o.at) - new Date(r.at)) < 54e5) ? '<strong class="err">Table réservée deux fois à cette heure</strong>' : ''}<small>${esc(r.name)} · ${esc(r.phone) || 'sans numéro'}${r.note ? ' · ' + esc(r.note) : ''}</small></div><select data-id="${r.id}" aria-label="Statut">${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${l}</option>`).join('')}</select><span>${wa(r.phone, `Bonjour ${r.name}, votre table${r.table_no ? ` n° ${r.table_no}` : ''} pour ${r.people} chez Garfield Coffee Shop est confirmée : ${when(r.at)}. À bientôt !`)}</span></article>`).join('') || '<p>Aucune réservation à venir.</p>'}</div>`);
   $('.rows').onchange = (e) => act(e.target, async () => { await db.save('reservations', { id: e.target.dataset.id, status: e.target.value }); toast('Statut mis à jour.'); await books(); });
 }
 async function scan() {

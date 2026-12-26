@@ -20,7 +20,7 @@ h1 { font-size: 53rem; color: #f47b20; letter-spacing: -.02em; margin: 19mm -10m
 import { catQR } from '/src/qr.js'; import { load, esc } from '/src/api.js';
 const $ = (s) => document.querySelector(s), tones = ['#0f5a46', '#0c5040', '#126650', '#0d5542', '#0b4b3b'];
 $('.tiles').innerHTML = Array.from({ length: 96 }, (_, i) => `<rect x="${(i % 12) * 17.5 + 0.25}mm" y="${((i / 12) | 0) * 37.2 + 0.25}mm" width="17mm" height="36.7mm" fill="${tones[((i % 12) * 3 + ((i / 12) | 0) * 2) % 5]}" opacity=".6"/>`).join('');
-$('#qr').innerHTML = catQR(location.origin + '/'); // follows the domain: reprint after a domain change
+$('#qr').innerHTML = await catQR(location.origin + '/'); // follows the domain: reprint after a domain change
 const { settings: S } = await load(), ig = S.instagram.match(/instagram\.com\/([\w.]+)/)?.[1];
 $('#info').innerHTML = esc(S.address) + '<br>' + [`Tous les jours, ${S.open} à ${S.close}`, S.phone, ig && '@' + ig].filter(Boolean).map(esc).join(' · '); document.body.dataset.ready = 1;
 </script></body></html>

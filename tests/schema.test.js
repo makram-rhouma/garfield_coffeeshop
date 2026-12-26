@@ -5,7 +5,7 @@ const ADMIN = '00000000-0000-0000-0000-00000000000a', STAFF = '00000000-0000-000
 let db;
 const anon = (sql, p) => as(db, 'anon', '', async (t) => (await t.query(sql, p)).rows);
 const user = (uid, sql, p) => as(db, 'authenticated', uid, async (t) => (await t.query(sql, p)).rows);
-const order = (items, o = {}) => anon('select place_order($1,$2,$3,$4,$5,$6) r', [o.name ?? 'Sami', o.phone ?? '20123456', o.kind ?? 'table', o.table ?? 3, '', JSON.stringify(items)]).then((r) => r[0].r);
+const order = (items, o = {}) => anon('select place_order($1,$2,$3,$4,$5,$6) r', [o.name ?? 'Sami', o.phone ?? '20123456', o.kind ?? 'table', o.table === undefined ? 3 : o.table, '', JSON.stringify(items)]).then((r) => r[0].r);
 const tomorrow = () => new Date(Date.now() + 864e5).toISOString().slice(0, 10);
 const book = (phone, people, time = '18:00', table = null) => anon('select book_table($1,$2,$3,$4,$5,$6,$7)', ['Sami', phone, tomorrow(), time, people, '', table]);
 const taken = async (time) => (await anon('select taken_tables($1,$2) r', [tomorrow(), time]))[0].r;
@@ -20,6 +20,12 @@ test('bad orders are refused', async () => {
   for (const [items, o, err] of [[[{ id: 999, qty: 1 }], {}, /unavailable/], [[{ id: 1, qty: -5 }], {}, /unavailable/], [[{ id: 1, qty: 1 }, { id: 2, qty: 99 }], {}, /unavailable/], [[], {}, /bad_items/], [[{ id: 1, qty: 1 }], { table: 99 }, /bad_table/], [[{ id: 1, qty: 1 }], { phone: '12' }, /bad_phone/], [[{ id: 1, qty: 1 }], { name: ' ' }, /bad_name/]]) await assert.rejects(order(items, o), err);
 });
 test('one phone cannot flood the kitchen', async () => { for (let i = 0; i < 3; i++) await order([{ id: 1, qty: 1 }], { phone: '+216 55 000 111' }); await assert.rejects(order([{ id: 1, qty: 1 }], { phone: '55000111' }), /too_many/); });
+test('phone and table number are optional, with a limit on anonymous orders', async () => {
+  const free = (table) => order([{ id: 1, qty: 1 }], { phone: '', table });
+  for (let i = 0; i < 8; i++) await free(null); await assert.rejects(free(null), /need_phone/); await free(7);
+  const t = async (sql, p) => anon(sql, p); await t('select book_table($1,$2,$3,$4,$5,$6,$7)', ['Sami', '', tomorrow(), '08:00', 2, '', 1]); assert.deepEqual(await taken('08:00'), [1]);
+  await assert.rejects(anon("select create_card('Sami','')"), /bad_phone/);
+});
 test('visitors cannot read or change private data', async () => {
   for (const t of ['cards', 'orders', 'reservations', 'event_guests', 'wins', 'staff']) await assert.rejects(anon(`select * from ${t}`), /permission denied/, t);
   await assert.rejects(anon('select weight from prizes'), /permission denied/);
@@ -75,5 +81,6 @@ test('events respect capacity and one seat per phone', async () => {
   await user(ADMIN, "insert into events (title, starts_at, capacity) values ('Game night', now() + interval '2 days', 1)");
   const id = (await anon('select id from events'))[0].id;
   await anon('select join_event($1,$2,$3)', [id, 'Sami', '20000001']); await assert.rejects(anon('select join_event($1,$2,$3)', [id, 'Ines', '20000002']), /full/);
+  await user(ADMIN, 'update events set capacity = 0'); await assert.rejects(anon('select join_event($1,$2,$3)', [id, 'Sami', '20000001']), /already/); for (const n of ['Ines', 'Ali']) await anon('select join_event($1,$2,$3)', [id, n, '']);
 });
 test('reviews wait for approval', async () => { await anon("select add_review('Sami',5,'Behi')"); assert.equal((await anon('select * from reviews')).length, 0); await user(ADMIN, 'update reviews set approved = true'); assert.equal((await anon('select * from reviews')).length, 1); });

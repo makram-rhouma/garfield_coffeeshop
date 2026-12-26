@@ -13,19 +13,20 @@ if (uuid.test(url.get('card') || '')) localStorage.gfCard = url.get('card');
 if (url.get('table')) sessionStorage.gfTable = parseInt(url.get('table')) || '';
 if (url.has('card')) history.replaceState(null, '', location.pathname + '#card'); // keep the card id out of screenshots and shared links
 
-const toast = (m) => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); };
+const toast = (m) => { const e = $('#toast'); if (e.showPopover) { e.popover = 'manual'; if (e.matches(':popover-open')) e.hidePopover(); e.showPopover(); } /* stays above an open sheet */ e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); };
 const sheet = $('#sheet'), body = $('#sheetbody');
 const show = (html) => { sheetStop?.(); sheetStop = null; body.innerHTML = html; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; return body; };
 sheet.addEventListener('close', () => { if (sheet.open) return; /* reopened before this async event */ sheetStop?.(); sheetStop = null; body.innerHTML = ''; });
 sheet.addEventListener('click', (e) => e.target === sheet && sheet.close());
 
-const field = (n, type = 'text', o = '') => `<label class="${o.includes('data-half') ? 'half' : ''}">${t(n)}<input name="${n}" type="${type}" ${o}></label>`;
-const who = () => field('name', 'text', `required minlength="2" maxlength="60" autocomplete="name" value="${esc(me.name)}"`) + field('phone', 'tel', `required inputmode="tel" autocomplete="tel" placeholder="2X XXX XXX" value="${esc(me.phone)}"`);
+const field = (n, type = 'text', o = '', label = n) => `<label class="${o.includes('data-half') ? 'half' : ''}">${t(label)}<input name="${n}" type="${type}" ${o}></label>`;
+// Only the loyalty card needs the phone: it is how the team finds a lost card.
+const who = (needPhone) => field('name', 'text', `required minlength="2" maxlength="60" autocomplete="name" value="${esc(me.name)}"`) + field('phone', 'tel', `${needPhone ? 'required' : ''} inputmode="tel" autocomplete="tel" placeholder="2X XXX XXX" value="${esc(me.phone)}"`, needPhone ? 'phone' : 'phoneOpt');
 // Wires a form: disables the button while sending, shows the translated error, remembers name and phone.
 function submit(form, send) {
   form.onsubmit = async (e) => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(form)), b = $('button.btn', form), m = $('.err', form); b.disabled = true; m.textContent = '';
-    if (f.phone) { keep('gfMe', (me = { name: f.name, phone: f.phone })); const F = $('#bookform'); F.name.value ||= me.name; F.phone.value ||= me.phone; }
+    if ('phone' in f) { keep('gfMe', (me = { name: f.name, phone: f.phone || me.phone })); const F = $('#bookform'); F.name.value ||= me.name; F.phone.value ||= me.phone || ''; }
     try { await send(f); } catch (x) { m.textContent = err(x); } finally { b.disabled = false; }
   };
 }
@@ -55,10 +56,12 @@ function cartSheet() {
   show(`<h2>${t('myOrder')}</h2>${ids.map((id) => { const m = item(id); return `<div class="line"><img src="${esc(m.image || '/img/cat.webp')}" alt=""><span>${esc(m.name)}</span><span class="qty"><button data-act="less" data-id="${id}" aria-label="− ${esc(m.name)}">−</button><b>${cart[id]}</b><button data-act="more" data-id="${id}" aria-label="+ ${esc(m.name)}">+</button></span><b dir="ltr">${dt(m.price * cart[id])}</b></div>`; }).join('')}
     <div class="sum"><span>${t('total')}</span><span dir="ltr">${dt(ids.reduce((s, id) => s + item(id).price * cart[id], 0))}</span></div>
     <form class="form" id="orderform"><div class="seg"><label><input type="radio" name="kind" value="table" ${kind === 'table' ? 'checked' : ''}><span>${t('here')}</span></label><label><input type="radio" name="kind" value="pickup" ${kind === 'pickup' ? 'checked' : ''}><span>${t('pickup')}</span></label></div>
-    <div id="tablebox">${field('table', 'number', `min="1" max="${Math.max(1, ...D.floor_plan.map((p) => p.no || 0))}" inputmode="numeric" value="${esc(table)}"`)}</div>${who()}${field('note', 'text', `maxlength="300" value="${esc(old?.note)}"`)}<p>${t('payThere')}</p>${ERR}<button class="btn">${t('send')}</button></form>`);
-  const f = $('#orderform'), sync = () => { const on = f.kind.value === 'table'; $('#tablebox').hidden = !on; f.table.required = f.table.disabled = false; f.table.required = on; f.table.disabled = !on; }; f.onchange = sync; sync();
+    <div id="tablebox">${field('table', 'number', `min="1" max="${Math.max(1, ...D.floor_plan.map((p) => p.no || 0))}" inputmode="numeric" value="${esc(table)}"`)}<p class="tip">${t('noTable')}</p>${tables().length ? `<details><summary>${t('findTable')}</summary><div id="mytable">${plan(D.floor_plan, (p) => (p.no == null ? {} : { label: `${t('tableNo')} ${p.no}`, cls: p.no == table ? 'sel' : '' }))}</div></details>` : ''}</div>${who()}${field('note', 'text', `maxlength="300" value="${esc(old?.note)}"`)}<p>${t('payThere')}</p>${ERR}<button class="btn">${t('send')}</button></form>`);
+  const f = $('#orderform'), sync = () => { const on = f.kind.value === 'table'; $('#tablebox').hidden = !on; f.table.disabled = !on; }; f.onchange = sync; sync();
+  const pick = (g) => { f.table.value = tables().find((p) => p.id == g.dataset.id).no; $$('#mytable .spot').forEach((x) => x.classList.toggle('sel', x === g)); };
+  if ($('#mytable')) { $('#mytable').onclick = (e) => { const g = e.target.closest('.spot[role]'); if (g) pick(g); }; $('#mytable').onkeydown = (e) => { const g = e.target.closest('.spot[role]'); if (g && ['Enter', ' '].includes(e.key)) { e.preventDefault(); pick(g); } }; }
   submit(f, async (v) => {
-    order = await rpc('place_order', { p_name: v.name, p_phone: v.phone, p_kind: v.kind, p_table: v.kind === 'table' ? +v.table : null, p_note: v.note, p_items: Object.entries(cart).map(([id, qty]) => ({ id: +id, qty })) });
+    order = await rpc('place_order', { p_name: v.name, p_phone: v.phone, p_kind: v.kind, p_table: v.kind === 'table' && v.table ? +v.table : null, p_note: v.note, p_items: Object.entries(cart).map(([id, qty]) => ({ id: +id, qty })) });
     order.at = Date.now(); keep('gfOrder', order); cart = {}; count(); orderSheet(); track();
   });
 }
@@ -108,7 +111,7 @@ function drawCard() {
   if (card) import('qrcode').then((q) => q.toDataURL('GF:' + card.id, { width: 480, margin: 1, color: { dark: '#06291f', light: '#fff1d6' } })).then((s) => $('#qr') && ($('#qr').src = s));
 }
 function cardForm() {
-  show(`<h2>${t('cardT')}</h2><p>${t('cardP')}</p><form class="form">${who()}${ERR}<button class="btn">${t('getCard')}</button></form>`);
+  show(`<h2>${t('cardT')}</h2><p>${t('cardP')}</p><form class="form">${who(true)}${ERR}<button class="btn">${t('getCard')}</button></form>`);
   submit($('form', body), async (v) => { localStorage.gfCard = await rpc('create_card', { p_name: v.name, p_phone: v.phone }); await loadCard(); sheet.close(); $('#card').scrollIntoView(); });
 }
 
@@ -148,7 +151,7 @@ function booking() {
   submit(F, async (v) => {
     if (room && !seat && !big()) throw new Error('pick_table');
     try { await rpc('book_table', { p_name: v.name, p_phone: v.phone, p_day: v.day, p_time: v.time, p_people: +v.people, p_note: v.note, ...(seat && { p_table: seat }) }); } catch (x) { if (x.message === 'taken') { seat = null; free(); } throw x; }
-    show(`<div class="result"><img src="/img/cat.webp" alt=""><h2>${seat ? `${t('tableNo')} ${seat}` : t('book')}</h2><p><b dir="ltr">${new Date(v.day + 'T12:00').toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}, ${v.time}</b></p><p>${t('booked')}</p></div>`); seat = null; free();
+    show(`<div class="result"><img src="/img/cat.webp" alt=""><h2>${seat ? `${t('tableNo')} ${seat}` : t('book')}</h2><p><b dir="ltr">${new Date(v.day + 'T12:00').toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}, ${v.time}</b></p><p>${t(v.phone ? 'booked' : 'bookedNo')}</p></div>`); seat = null; free();
   });
   if (room) { drawFloor(); free(); }
 }
@@ -181,7 +184,7 @@ function more() {
 const ACT = {
   cart: () => (order && !Object.keys(cart).length ? orderSheet() : cartSheet()), order: orderSheet, close: () => sheet.close(), quiz: () => quiz(), game: (b) => game(b.dataset.g), newcard: cardForm, review, nav: more, lang: (b) => { setLang(b.dataset.l); $('#lang').value = lang; draw(); more(); },
   flip: (b) => b.classList.toggle('on'), more: (b) => (add(b.dataset.id), cartSheet()), less: (b) => (add(b.dataset.id, -1), cartSheet()), join: (b) => join(b.dataset.id),
-  add: (b) => { add(b.dataset.id); if (b.closest('.item')) fly(b); toast(`${item(b.dataset.id).name} ${t('added')}`); },
+  add: (b) => { add(b.dataset.id); if (b.closest('.item')) fly(b); else cartSheet(); /* from the quiz: go straight to the order */ toast(`${item(b.dataset.id).name} ${t('added')}`); },
   cat: (b) => { cat = b.dataset.c; document.startViewTransition && !calm ? document.startViewTransition(menu) : menu(); },
   shareev: (b) => { const e = D.events.find((x) => x.id == b.dataset.id); doShare(b, { title: e.title, sub: new Date(e.starts_at).toLocaleString(locale(), { timeZone: 'Africa/Tunis', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' ' + e.descr, image: e.image, url: `${location.origin}/?event=${e.id}` }); },
 };

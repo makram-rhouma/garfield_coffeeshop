@@ -1,5 +1,6 @@
 import { LANGS, t, lang, li, setLang, err, locale } from './i18n.js';
 import { load, rpc, esc, dt, slots, openNow } from './api.js';
+import { plan } from './plan.js';
 import { Q, R, score } from './quiz.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -40,7 +41,7 @@ function menu() {
     <img class="${photo(m)}" src="${esc(m.image || '/img/cat.webp')}" alt="" loading="lazy" width="320" height="320">${m.badge ? `<span class="tag">${esc(t(m.badge))}</span>` : ''}
     <h3>${esc(m.name)}</h3><p>${esc(m.descr)}</p><footer><b dir="ltr">${dt(m.price)}</b>${m.available ? `<button class="add" data-act="add" data-id="${m.id}" aria-label="${t('add')} ${esc(m.name)}">${t('add')} +</button>` : t('soldout')}</footer></article>`).join('');
 }
-function count() { const n = Object.values(cart).reduce((a, b) => a + b, 0); $('#count').textContent = $('#count2').textContent = n; keep('gfCart', cart); }
+function count() { const n = Object.values(cart).reduce((a, b) => a + b, 0); $('#count').textContent = n; $('#count2').textContent = n || ''; keep('gfCart', cart); }
 function add(id, n = 1) { cart[id] = Math.min(20, (cart[id] || 0) + n); if (cart[id] < 1) delete cart[id]; count(); }
 function fly(btn) {
   const src = $('img', btn.closest('.item')), to = $$('[data-act=cart]').find((b) => b.offsetParent)?.getBoundingClientRect(); if (calm || !to) return;
@@ -54,7 +55,7 @@ function cartSheet() {
   show(`<h2>${t('myOrder')}</h2>${ids.map((id) => { const m = item(id); return `<div class="line"><img src="${esc(m.image || '/img/cat.webp')}" alt=""><span>${esc(m.name)}</span><span class="qty"><button data-act="less" data-id="${id}" aria-label="− ${esc(m.name)}">−</button><b>${cart[id]}</b><button data-act="more" data-id="${id}" aria-label="+ ${esc(m.name)}">+</button></span><b dir="ltr">${dt(m.price * cart[id])}</b></div>`; }).join('')}
     <div class="sum"><span>${t('total')}</span><span dir="ltr">${dt(ids.reduce((s, id) => s + item(id).price * cart[id], 0))}</span></div>
     <form class="form" id="orderform"><div class="seg"><label><input type="radio" name="kind" value="table" ${kind === 'table' ? 'checked' : ''}><span>${t('here')}</span></label><label><input type="radio" name="kind" value="pickup" ${kind === 'pickup' ? 'checked' : ''}><span>${t('pickup')}</span></label></div>
-    <div id="tablebox">${field('table', 'number', `min="1" max="${esc(D.settings.tables)}" inputmode="numeric" value="${esc(table)}"`)}</div>${who()}${field('note', 'text', `maxlength="300" value="${esc(old?.note)}"`)}<p>${t('payThere')}</p>${ERR}<button class="btn">${t('send')}</button></form>`);
+    <div id="tablebox">${field('table', 'number', `min="1" max="${Math.max(1, ...D.floor_plan.map((p) => p.no || 0))}" inputmode="numeric" value="${esc(table)}"`)}</div>${who()}${field('note', 'text', `maxlength="300" value="${esc(old?.note)}"`)}<p>${t('payThere')}</p>${ERR}<button class="btn">${t('send')}</button></form>`);
   const f = $('#orderform'), sync = () => { const on = f.kind.value === 'table'; $('#tablebox').hidden = !on; f.table.required = f.table.disabled = false; f.table.required = on; f.table.disabled = !on; }; f.onchange = sync; sync();
   submit(f, async (v) => {
     order = await rpc('place_order', { p_name: v.name, p_phone: v.phone, p_kind: v.kind, p_table: v.kind === 'table' ? +v.table : null, p_note: v.note, p_items: Object.entries(cart).map(([id, qty]) => ({ id: +id, qty })) });
@@ -128,18 +129,57 @@ function rest() {
   $('#contactbtn').innerHTML = `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(S.map_query)}">${t('directions')}</a>${wa ? `<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/${wa.length === 8 ? '216' + wa : wa}">WhatsApp</a>` : ''}`;
   $('#map').src ||= `https://www.google.com/maps?q=${encodeURIComponent(S.map_query)}&z=16&output=embed`;
   const on = openNow(S); $('#status').className = 'status' + (on ? ' open' : ''); $('#status').textContent = `${t(on ? 'openNow' : 'closedNow')} ${on ? S.close : S.open}`;
-  const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Tunis' }), F = $('#bookform');
-  F.innerHTML = `${who()}${field('day', 'date', `data-half required min="${day(0)}" max="${day(59)}" value="${day(0)}"`)}<label class="half">${t('time')}<select name="time">${slots(S.open).map((h) => `<option ${h === '18:00' ? 'selected' : ''}>${h}</option>`).join('')}</select></label>${field('people', 'number', 'required min="1" max="20" value="2" inputmode="numeric"')}${field('note', 'text', 'maxlength="300"')}${ERR}<button class="btn">${t('book')}</button>`;
-  submit(F, async (v) => { await rpc('book_table', { p_name: v.name, p_phone: v.phone, p_day: v.day, p_time: v.time, p_people: +v.people, p_note: v.note }); show(`<div class="result"><img src="/img/cat.webp" alt=""><h2>${t('book')}</h2><p>${t('booked')}</p></div>`); });
+  booking();
+}
+
+/* ---------- Booking: pick the table on the plan ---------- */
+let seat = null, taken = [], asked = 0;
+const tables = () => D.floor_plan.filter((p) => p.no != null);
+function booking() {
+  const F = $('#bookform'), old = F.day ? Object.fromEntries(new FormData(F)) : {}, S = D.settings, day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Tunis' }), room = tables().length > 0;
+  F.className = room ? 'room' : '';
+  F.innerHTML = `<div class="form when">${field('day', 'date', `data-half required min="${day(0)}" max="${day(59)}" value="${esc(old.day || day(0))}"`)}<label class="half">${t('time')}<select name="time">${slots(S.open).map((h) => `<option ${h === (old.time || '18:00') ? 'selected' : ''}>${h}</option>`).join('')}</select></label>
+    <div class="guests"><label for="people">${t('people')}</label><span><button type="button" data-n="-1" aria-label="${t('minus')}">−</button><input id="people" name="people" type="number" required min="1" max="20" inputmode="numeric" value="${esc(old.people || 2)}"><button type="button" data-n="1" aria-label="${t('plus')}">+</button></span></div></div>
+    ${room ? `<div class="floor"><div id="floor"></div><ul class="legend">${[['', 'lFree'], ['l-sel', 'lSel'], ['l-taken', 'lTaken'], ['l-small', 'lSmall']].map(([c, k]) => `<li><i class="${c}"></i>${t(k)}</li>`).join('')}</ul></div>` : ''}
+    <div class="form me">${room ? '<p class="seat" id="seat" aria-live="polite"></p>' : ''}${who()}${field('note', 'text', `maxlength="300" value="${esc(old.note)}"`)}${ERR}<button class="btn">${t('book')}</button></div>`;
+  F.onclick = (e) => { const b = e.target.closest('[data-n]'), g = e.target.closest('.spot[role]'); if (b) { F.people.value = Math.min(20, Math.max(1, +F.people.value + +b.dataset.n)); drawFloor(); } else if (g) choose(g); };
+  F.onkeydown = (e) => { const g = e.target.closest('.spot[role]'); if (g && ['Enter', ' '].includes(e.key)) { e.preventDefault(); choose(g); } };
+  F.onchange = (e) => { if (['day', 'time'].includes(e.target.name)) free(); else if (e.target.name === 'people') drawFloor(); };
+  submit(F, async (v) => {
+    if (room && !seat && !big()) throw new Error('pick_table');
+    try { await rpc('book_table', { p_name: v.name, p_phone: v.phone, p_day: v.day, p_time: v.time, p_people: +v.people, p_note: v.note, ...(seat && { p_table: seat }) }); } catch (x) { if (x.message === 'taken') { seat = null; free(); } throw x; }
+    show(`<div class="result"><img src="/img/cat.webp" alt=""><h2>${seat ? `${t('tableNo')} ${seat}` : t('book')}</h2><p><b dir="ltr">${new Date(v.day + 'T12:00').toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}, ${v.time}</b></p><p>${t('booked')}</p></div>`); seat = null; free();
+  });
+  if (room) { drawFloor(); free(); }
+}
+const big = () => +$('#people').value > Math.max(...tables().map((p) => p.seats));
+async function free() { // which tables are held at the chosen time
+  if (!tables().length) return; const F = $('#bookform'), n = ++asked;
+  try { const r = await rpc('taken_tables', { p_day: F.day.value, p_time: F.time.value }); if (n === asked) { taken = r; drawFloor(); } } catch { /* the database checks again when booking */ }
+}
+function choose(g) { if (g.getAttribute('aria-disabled')) return; const p = tables().find((x) => x.id == g.dataset.id); seat = seat === p.no ? null : p.no; drawFloor(); $(`#floor [data-id="${p.id}"]`).focus({ preventScroll: true }); }
+function drawFloor() {
+  if (!$('#floor')) return; const n = +$('#people').value, no = (p) => taken.includes(p.no) || p.seats < n; if (seat && no(tables().find((p) => p.no === seat))) seat = null;
+  const still = $('#floor').innerHTML !== ''; // only the first drawing pops in
+  $('#floor').innerHTML = plan(D.floor_plan, (p) => { if (p.no == null) return {}; const tk = taken.includes(p.no), k = tk ? 'taken' : p.seats < n ? 'small' : p.no === seat ? 'sel' : ''; return { cls: k, off: tk || p.seats < n, label: `${t('tableNo')} ${p.no}, ${p.seats} ${t('seats')}, ${t({ taken: 'lTaken', small: 'lSmall', sel: 'lSel' }[k] || 'lFree')}` }; }).replace('class="plan"', `class="plan ${still ? 'still' : ''}"`);
+  const p = tables().find((x) => x.no === seat); $('#seat').classList.toggle('on', !!p); $('#seat').innerHTML = p ? `<b>${t('tableNo')} ${p.no}</b> ${p.seats} ${t('seats')}` : t(big() ? 'bigGroup' : tables().every(no) ? 'noneFree' : 'pick');
 }
 function review() {
   show(`<h2>${t('rate')}</h2><form class="form"><fieldset class="rate" dir="ltr">${[5, 4, 3, 2, 1].map((n) => `<label title="${n}"><input type="radio" name="rating" value="${n}" required aria-label="${n}/5" ${n === 5 ? 'checked' : ''}>★</label>`).join('')}</fieldset>${field('name', 'text', `required minlength="2" maxlength="60" value="${esc(me.name)}"`)}<label>${t('comment')}<textarea name="comment" maxlength="500"></textarea></label>${ERR}<button class="btn">${t('send')}</button></form>`);
   submit($('form', body), async (v) => { await rpc('add_review', { p_name: v.name, p_rating: +v.rating, p_comment: v.comment }); show(`<div class="result"><img src="/img/cat.webp" alt=""><p>${t('thanks')}</p><div class="row"><a class="btn" target="_blank" rel="noopener" href="${esc($('#google').href)}">${t('rateG')}</a></div></div>`); });
 }
 
+/* ---------- "More" sheet on phones ---------- */
+function more() {
+  const ico = (i) => `<svg><use href="#i-${i}"/></svg>`;
+  show(`<h2>${t('more')}</h2><div class="tiles">${[['play', 'play'], ['quiz', 'quizS'], ['card', 'card'], ['events', 'events'], ['vibes', 'photos', 'photos'], ['reviews', 'revS'], ['visit', 'visit']].map(([id, k, i]) => `<a href="#${id}" data-act="close">${ico(i || id)}${t(k)}</a>`).join('')}<a href="${esc($('#ig').href)}" target="_blank" rel="noopener">${ico('insta')}Instagram</a></div>
+    <p class="langt">${t('language')}</p><div class="langs">${LANGS.map(([k, n]) => `<button data-act="lang" data-l="${k}" lang="${k === 'tn' ? 'aeb-Latn' : k}" aria-pressed="${k === lang}">${n}</button>`).join('')}</div>
+    <a class="adm" href="/admin.html"><i>${ico('lock')}</i><span><b>${t('admin')}</b>${t('adminS')}</span></a>`);
+}
+
 /* ---------- Wiring ---------- */
 const ACT = {
-  cart: () => (order && !Object.keys(cart).length ? orderSheet() : cartSheet()), order: orderSheet, close: () => sheet.close(), quiz: () => quiz(), game: (b) => game(b.dataset.g), newcard: cardForm, review,
+  cart: () => (order && !Object.keys(cart).length ? orderSheet() : cartSheet()), order: orderSheet, close: () => sheet.close(), quiz: () => quiz(), game: (b) => game(b.dataset.g), newcard: cardForm, review, nav: more, lang: (b) => { setLang(b.dataset.l); $('#lang').value = lang; draw(); more(); },
   flip: (b) => b.classList.toggle('on'), more: (b) => (add(b.dataset.id), cartSheet()), less: (b) => (add(b.dataset.id, -1), cartSheet()), join: (b) => join(b.dataset.id),
   add: (b) => { add(b.dataset.id); if (b.closest('.item')) fly(b); toast(`${item(b.dataset.id).name} ${t('added')}`); },
   cat: (b) => { cat = b.dataset.c; document.startViewTransition && !calm ? document.startViewTransition(menu) : menu(); },
@@ -160,8 +200,11 @@ $('#lang').innerHTML = LANGS.map(([k, n]) => `<option value="${k}">${n}</option>
 setLang(lang);
 if (url.has('demo')) document.body.classList.add('demo');
 D = await load(); document.body.classList.toggle('demo', !!D.demo); count(); draw(); track(); await loadCard(); // before jumping to a link: it changes the page height
-if (url.get('event')) $('#ev' + parseInt(url.get('event')))?.scrollIntoView({ behavior: 'instant', block: 'center' }); else if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+if (url.get('event')) $('#ev' + parseInt(url.get('event')))?.scrollIntoView({ behavior: 'instant', block: 'center' }); else if (location.hash.length > 1 || url.get('table')) document.getElementById(location.hash.slice(1) || 'menu')?.scrollIntoView({ behavior: 'instant' });
 
+// Lights the dock tab of the section in the middle of the screen; sections behind "More" light that button.
+const dock = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; const on = $(`.dock [href="#${e.target.id}"]`) || $('.dock [data-act=nav]'); $$('.dock > *').forEach((b) => b.toggleAttribute('aria-current', b === on)); }), { rootMargin: '-50% 0px -49% 0px' });
+$$('main > [id]').forEach((s) => dock.observe(s));
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add(e.target.matches('.neon') ? 'lit' : 'in'); io.unobserve(e.target); } }), { threshold: 0.15 });
 $$('.wrap h2, .arcade button, .neon, .fan, .reel').forEach((e) => io.observe(e));
 import('./scene.js').then((m) => m.startScene($('#gl'), stage, { calm, onCat: () => toast(t('purr')) })).then((s) => { scene = s; s.dir(lang === 'ar' ? -1 : 1); stage.classList.add('live'); }).catch((e) => console.warn('3D off:', e.message)); // the poster image stays

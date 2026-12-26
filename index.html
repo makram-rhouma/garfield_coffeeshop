@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="aeb-Latn">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -62,13 +62,29 @@
 
   <section class="reviews" id="reviews"><div class="wrap"><h2 data-t="revT"></h2><div id="revlist"></div><div class="row"><button class="btn" data-act="review" data-t="rate"></button><a class="btn dark" id="google" target="_blank" rel="noopener" data-t="rateG"></a></div></div></section>
 
-  <section class="book" id="book"><div class="wrap split"><div><h2 data-t="bookT"></h2><p data-t="bookP"></p></div><form id="bookform" class="form"></form></div></section>
+  <section class="book" id="book"><div class="wrap"><h2 data-t="bookT"></h2><p data-t="bookP"></p><form id="bookform"></form></div></section>
 
   <section class="visit" id="visit"><div class="wrap split"><div><h2 data-t="visit"></h2><dl id="contact"></dl><div class="row" id="contactbtn"></div></div><iframe id="map" title="Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div></section>
 </main>
-<footer><img src="/img/logo.jpg" alt="" width="64" height="64" loading="lazy"><p>Good drinks. Good mood. Good moments.</p><p><a id="ig" target="_blank" rel="noopener">Instagram</a> <a id="fb" target="_blank" rel="noopener">Facebook</a> <a href="/admin.html" data-t="team"></a></p></footer>
+<footer><img src="/img/logo.jpg" alt="" width="64" height="64" loading="lazy"><p>Good drinks. Good mood. Good moments.</p><p><a id="ig" target="_blank" rel="noopener">Instagram</a> <a id="fb" target="_blank" rel="noopener">Facebook</a> <a class="lock" href="/admin.html" data-t="admin"></a></p></footer>
 
-<nav class="dock"><a href="#home" data-t="home"></a><a href="#menu" data-t="menu"></a><button data-act="cart"><span data-t="cart"></span><b id="count2">0</b></button><a href="#play" data-t="play"></a><a href="#card" data-t="card"></a></nav>
+<svg hidden><defs>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11.5 5 3.5 9.5 9 12 8.5l2.5.5L19 3.5l1 8c.8 5-2.8 9-8 9s-8.8-4-8-9ZM9 13.5v.6M15 13.5v.6M10.5 17q1.5 1 3 0"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M6 8h12l-1.5 13h-9ZM5 8h14M12 8l1.5-6H16M7 14h10"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><path d="M5 8h14l1 13H4ZM8.5 11V7a3.5 3.5 0 0 1 7 0v4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 9h18M12 9v11M8 20h8M4 13v7M4 16h4v4M20 13v7M20 16h-4v4M9 5.5h6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 7h10a5 5 0 0 1 4.8 6l-.8 3.5a2.5 2.5 0 0 1-4.3 1L14.5 15h-5l-2.2 2.5a2.5 2.5 0 0 1-4.3-1L2.2 13A5 5 0 0 1 7 7ZM8 9.5v3M6.5 11h3M16 11h.1"/></symbol>
+  <symbol id="i-quiz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.7v.1"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></symbol>
+  <symbol id="i-events" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8.5 3v4M15.5 3v4M9 15.5l2 2 4-4"/></symbol>
+  <symbol id="i-photos" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.8"/><path d="m4 18 5-4.5 3 2.5 4-4.5 5 5"/></symbol>
+  <symbol id="i-reviews" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.9l-5.3 2.8 1.1-5.9L3.5 9.7l5.9-.8Z"/></symbol>
+  <symbol id="i-visit" viewBox="0 0 24 24"><path d="M12 21.5c-4.5-5-7-8.3-7-11.5a7 7 0 0 1 14 0c0 3.2-2.5 6.5-7 11.5Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-insta" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7v.1"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2"/></symbol>
+</defs></svg>
+<nav class="dock" data-tl="menu"><a href="#home" aria-current="true"><svg><use href="#i-home"/></svg><span data-t="home"></span></a><a href="#menu"><svg><use href="#i-menu"/></svg><span data-t="menu"></span></a><button class="mid" data-act="cart"><i><svg><use href="#i-cart"/></svg><b id="count2">0</b></i><span data-t="cart"></span></button><a href="#book"><svg><use href="#i-book"/></svg><span data-t="bookS"></span></a><button data-act="nav" aria-haspopup="dialog"><svg><use href="#i-more"/></svg><span data-t="more"></span></button></nav>
 <dialog id="sheet"><button class="x" data-act="close" data-tl="close">×</button><div id="sheetbody"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <script type="module" src="/src/main.js"></script>

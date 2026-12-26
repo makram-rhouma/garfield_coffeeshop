@@ -5,7 +5,7 @@ export const SEED = {
     phone: '', whatsapp: '', email: '', address: '46 Approche Jaafer, Cebalat, Ariana 2081', open: '07:00', close: '01:30',
     instagram: 'https://www.instagram.com/garfield_coffeeshop', facebook: 'https://www.facebook.com/p/Garfield-Coffee-Shop-61593627887467/',
     google_url: 'https://www.google.com/maps/place/Garfield+Coffee+Shop/data=!4m2!3m1!1s0x0:0xa2290e3781241d58', map_query: '36.8960413,10.1811184',
-    stamps_needed: '9', tables: '12', seats: '40', orders_open: '1', prices_final: '0',
+    stamps_needed: '9', seats: '40', orders_open: '1', prices_final: '0',
   },
   menu_items: [
     m(1, 'hot', 'Espresso', 'espresso', 2.5, 'Court, intense, crema dorée'),
@@ -31,6 +31,8 @@ export const SEED = {
     m(21, 'food', 'Brownie', 'brownie', 5.5, 'Chocolat et pistache'),
     m(22, 'food', 'Panini', 'panini', 8, 'Fromage fondu et crudités'),
   ],
+  floor_plan: [[null, 0, 'Comptoir', 50, 7], [null, 0, 'Entrée', 84, 93], [1, 2, '', 13, 26], [2, 2, '', 13, 50], [3, 2, '', 13, 74], [4, 4, '', 39, 31], [5, 4, '', 39, 57], [6, 4, '', 64, 31], [7, 4, '', 64, 57], [8, 6, '', 48, 83], [9, 2, '', 88, 32], [10, 2, '', 88, 60]]
+    .map(([no, seats, label, x, y], i) => ({ id: i + 1, no, seats, label, x, y, active: true })),
   events: [],
   gallery: [
     ['cat-basket', 'El Boss fi darou'], ['neon', 'Coffee, cats, good vibes'], ['iced', 'Iced latte'], ['cat-glasses', 'Assistant de révision'], ['pour', 'Slow mornings'], ['cover', 'Caramel, fraise, pistache'],

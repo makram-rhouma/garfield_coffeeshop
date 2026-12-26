@@ -1,0 +1,11 @@
+.plan { display: block; width: 100%; border-radius: 22px; background: repeating-conic-gradient(#0a3b2e 0 25%, #0c4435 0 50%) 0 0 / 20% 20%; box-shadow: inset 0 0 0 4px #041d16, inset 0 0 60px #041d1699; user-select: none; -webkit-user-select: none; }
+.plan text { text-anchor: middle; pointer-events: none; font-family: Lalezar, sans-serif; } .plan .no { font-size: 6.4px; } .plan .st { font: 600 2.7px 'Rubik Variable', sans-serif; } .plan .ml { font-size: 4.2px; fill: #fff1d6; } .plan .mark { fill: #041d16; stroke: #fff1d640; stroke-width: .4; }
+.spot[role] { cursor: pointer; outline: 0; } .spot .pop { transform-box: fill-box; transform-origin: center; animation: spot .45s cubic-bezier(.3, 1.5, .5, 1) backwards; } .plan.still .pop { animation: none; } @keyframes spot { from { transform: scale(0); opacity: 0; } }
+.tb { fill: #fff1d6; transition: fill .2s; } .side { fill: #b08d5c; } .chair { fill: #c98a4b; transition: fill .2s; } .plan .no, .plan .st { fill: #06291f; }
+.spot:not([aria-disabled]):hover .tb { fill: #ffd79b; } .spot:focus-visible .tb { stroke: #ffa93d; stroke-width: 1.4; }
+.boss { transform: translateY(12px); opacity: 0; transition: transform .45s cubic-bezier(.2, 1.7, .4, 1), opacity .1s; } .spot.sel .boss { transform: none; opacity: 1; }
+.spot.sel .tb { fill: #f47b20; } .spot.sel .side { fill: #a94a08; } .spot.sel .chair { fill: #ffa93d; }
+.spot[aria-disabled] { cursor: not-allowed; } .spot.taken .tb { fill: #7d2338; } .spot.taken .side { fill: #4e1322; } .spot.taken .chair { fill: #4e1322; } .spot.taken :is(.no, .st) { fill: #ffd9e1; }
+.spot.small { opacity: .38; } .spot.hidden { opacity: .4; } .spot.hidden .tb { stroke: #f47b20; stroke-dasharray: 2 1.4; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 12px 0 0; list-style: none; font-size: .92rem; font-weight: 500; } .legend i { display: inline-block; width: 15px; height: 15px; border-radius: 5px; margin-inline-end: 7px; vertical-align: -2px; background: #fff1d6; } .legend .l-sel { background: #f47b20; } .legend .l-taken { background: #7d2338; box-shadow: 0 0 0 1px #fff1d655; } .legend .l-small { opacity: .38; }
+.edit .spot { cursor: grab; touch-action: none; } .edit .spot.drag { cursor: grabbing; } .edit .spot.drag .tb { fill: #ffa93d; }

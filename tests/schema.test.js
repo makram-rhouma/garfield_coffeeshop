@@ -7,7 +7,8 @@ const anon = (sql, p) => as(db, 'anon', '', async (t) => (await t.query(sql, p))
 const user = (uid, sql, p) => as(db, 'authenticated', uid, async (t) => (await t.query(sql, p)).rows);
 const order = (items, o = {}) => anon('select place_order($1,$2,$3,$4,$5,$6) r', [o.name ?? 'Sami', o.phone ?? '20123456', o.kind ?? 'table', o.table ?? 3, '', JSON.stringify(items)]).then((r) => r[0].r);
 const tomorrow = () => new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-const book = (phone, people, time = '18:00') => anon('select book_table($1,$2,$3,$4,$5,$6)', ['Sami', phone, tomorrow(), time, people, '']);
+const book = (phone, people, time = '18:00', table = null) => anon('select book_table($1,$2,$3,$4,$5,$6,$7)', ['Sami', phone, tomorrow(), time, people, '', table]);
+const taken = async (time) => (await anon('select taken_tables($1,$2) r', [tomorrow(), time]))[0].r;
 before(async () => { db = await freshDb(); await db.exec(`insert into auth.users values ('${ADMIN}','a@x.tn'),('${STAFF}','s@x.tn'),('${RANDO}','r@x.tn'); insert into staff values ('${ADMIN}','admin'),('${STAFF}','staff')`); });
 
 test('seed is not duplicated by a second run', async () => { assert.equal((await db.query('select count(*)::int n from menu_items')).rows[0].n, 22); });
@@ -52,8 +53,22 @@ test('loyalty: stamp, cooldown, gift, wheel once a day', async () => {
   const w = (await anon('select get_card($1) c', [id]))[0].c.wins[0]; assert.equal(w.label, s.label);
   await user(STAFF, 'select use_win($1)', [w.id]); await assert.rejects(user(STAFF, 'select use_win($1)', [w.id]), /used/);
 });
-test('reservations stop at the seat count', async () => {
-  await book('22000001', 20); await book('22000002', 20); await assert.rejects(book('22000003', 1), /full/); await book('22000003', 1, '21:00');
+test('a table is held for 90 minutes and only for a group that fits', async () => {
+  await book('23000001', 2, '12:00', 4); assert.deepEqual(await taken('12:00'), [4]);
+  for (const t of ['10:31', '12:00', '13:29']) await assert.rejects(book('23000002', 2, t, 4), /taken/, t);
+  await book('23000002', 4, '13:30', 4); await book('23000003', 2, '12:00', 5);
+  await assert.rejects(book('23000004', 3, '12:00', 1), /small_table/); await assert.rejects(book('23000004', 2, '12:00', 99), /bad_table/); await assert.rejects(book('23000004', 2, '12:00'), /pick_table/);
+  await user(STAFF, "update reservations set status = 'cancelled' where phone = '23000001'"); assert.deepEqual(await taken('11:00'), [5]);
+});
+test('only the admin draws the room, and hidden tables cannot be booked', async () => {
+  await assert.rejects(anon('update floor_plan set seats = 9'), /permission denied/);
+  assert.equal((await user(STAFF, 'update floor_plan set seats = 9 returning id')).length, 0);
+  assert.equal((await user(ADMIN, 'update floor_plan set active = false where no = 10 returning id')).length, 1);
+  assert.equal((await anon('select * from floor_plan where no = 10')).length, 0); await assert.rejects(book('23000005', 2, '12:00', 10), /bad_table/);
+  await assert.rejects(user(ADMIN, 'insert into floor_plan (no, seats) values (1, 2)'), /floor_plan_no_key/); await assert.rejects(user(ADMIN, 'insert into floor_plan (no, seats) values (20, 0)'), /floor_plan_kind/);
+});
+test('groups bigger than any table stop at the seat count', async () => {
+  await book('22000001', 20); await book('22000002', 20); await assert.rejects(book('22000003', 7), /full/); await book('22000003', 7, '21:00');
   await assert.rejects(anon("select book_table('Sami','22000009','2020-01-01','18:00',2,'')"), /bad_date/);
 });
 test('events respect capacity and one seat per phone', async () => {

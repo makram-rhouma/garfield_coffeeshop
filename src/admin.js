@@ -1,8 +1,9 @@
 import { SUPA, KEY, esc, dt } from './api.js';
+import { plan } from './plan.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const DEMO = new URLSearchParams(location.search).has('demo'), CAT = { hot: 'Chaud', iced: 'Glacé', matcha: 'Matcha', frappe: 'Frappuccino', fresh: 'Frais', food: 'À croquer' };
-const MSG = { 'Invalid login credentials': 'E-mail ou mot de passe incorrect.', 'Email not confirmed': 'Compte pas encore confirmé dans Supabase.', forbidden: "Vous n'avez pas ce droit.", no_card: 'Carte introuvable.', cooldown: 'Carte déjà tamponnée il y a moins de 2 minutes.', not_ready: "La carte n'est pas encore complète.", used: 'Lot déjà utilisé ou expiré.', no_user: "Aucun compte avec cet e-mail. Créez-le d'abord dans Supabase > Authentication.", not_yourself: 'Vous ne pouvez pas modifier votre propre rôle.' };
-const say = (e) => MSG[e.message] || 'Erreur : ' + e.message;
+const MSG = { 'Invalid login credentials': 'E-mail ou mot de passe incorrect.', 'Email not confirmed': 'Compte pas encore confirmé dans Supabase.', forbidden: "Vous n'avez pas ce droit.", no_card: 'Carte introuvable.', cooldown: 'Carte déjà tamponnée il y a moins de 2 minutes.', not_ready: "La carte n'est pas encore complète.", used: 'Lot déjà utilisé ou expiré.', no_user: "Aucun compte avec cet e-mail. Créez-le d'abord dans Supabase > Authentication.", 'duplicate key value violates unique constraint "floor_plan_no_key"': 'Ce numéro de table existe déjà.', 'new row for relation "floor_plan" violates check constraint "floor_plan_kind"': 'Une table a un numéro (1 à 999) et 1 à 20 places.', not_yourself: 'Vous ne pouvez pas modifier votre propre rôle.' };
+const say = (e) => MSG[e.message] || (/floor_plan.*schema cache/.test(e.message) ? 'Relancez le fichier supabase/schema.sql dans Supabase pour activer le plan de salle.' : '') || 'Erreur : ' + e.message;
 let db, role, view = 'orders', timer, seen = null, stopCam = null;
 
 async function live() {
@@ -34,7 +35,32 @@ const FORMS = {
   events: { title: 'Événements', order: 'starts_at', f: [['title', 'Titre', 'text', 1], ['descr', 'Description', 'area'], ['starts_at', 'Date et heure', 'date', 1], ['capacity', 'Places (0 = illimité)', 'int'], ['image', 'Affiche', 'file'], ['published', 'Publié', 'check']], row: (r) => [r.image, r.title, `${when(r.starts_at)} · ${r.joined || 0} inscrits`], flag: 'published', on: 'Publié', off: 'Caché', share: (r) => ({ title: r.title, sub: when(r.starts_at) + ' ' + r.descr, image: r.image, url: `${location.origin}/?event=${r.id}` }), guests: true },
   gallery: { title: 'Photos et vidéos', order: 'sort', f: [['url', 'Photo ou vidéo', 'file', 1], ['caption', 'Légende', 'text'], ['sort', 'Ordre', 'int'], ['visible', 'Visible', 'check']], row: (r) => [r.kind === 'video' ? '' : r.url, r.caption || '(sans légende)', r.kind === 'video' ? 'Vidéo' : 'Photo'], flag: 'visible', on: 'Visible', off: 'Cachée', share: (r) => ({ title: r.caption || 'Garfield', image: r.kind === 'video' ? '' : r.url }) },
   prizes: { title: 'Roue des cadeaux', order: 'id', f: [['label', 'Texte', 'text', 1], ['weight', 'Chance (plus grand = plus fréquent)', 'int'], ['win', "C'est un cadeau", 'check'], ['active', 'Actif', 'check']], row: (r, all) => ['', r.label, `${r.active ? Math.round((r.weight / (all.filter((x) => x.active).reduce((s, x) => s + x.weight, 0) || 1)) * 100) : 0} % de chance`], flag: 'active', on: 'Actif', off: 'Inactif' },
+  floor_plan: { f: [['no', 'Numéro de la table', 'int', 1], ['seats', 'Nombre de places', 'int', 1], ['active', 'Réservable en ligne', 'check']], flag: 'active', view: floor, gone: 'Supprimer cette table ? Les réservations déjà prises gardent son numéro.' },
+  floor_mark: { t: 'floor_plan', f: [['label', 'Nom (Comptoir, Entrée, Terrasse…)', 'text', 1], ['active', 'Visible', 'check']], flag: 'active', view: floor },
 };
+/* ---------- Room plan ---------- */
+async function floor() {
+  const rows = await db.list('floor_plan'), tabs = rows.filter((r) => r.no != null);
+  main(`<header><h1>Plan de salle</h1><p><b>${tabs.length}</b> tables, <b>${tabs.reduce((s, r) => s + r.seats, 0)}</b> places</p></header><div class="floorbar"><button class="b pri" id="addt">Ajouter une table</button><button class="b" id="addm">Ajouter un repère</button><button class="b" id="qr">Imprimer les QR des tables</button></div><p>Glissez une table pour la placer, touchez-la pour la modifier. Vos clients voient ce plan quand ils réservent.</p><div class="edit">${plan(rows, (r) => ({ cls: r.active ? '' : 'hidden', label: r.no == null ? r.label : `Table ${r.no}, ${r.seats} places` }))}</div>`);
+  const svg = $('.plan'), of = (g) => rows.find((r) => r.id == g.dataset.id), open = (r) => edit(r.no == null ? 'floor_mark' : 'floor_plan', r);
+  const spot = () => { // the emptiest place in the room
+    let best = { d: -1 }; for (let y = 20; y < 90; y += 5) for (let x = 14; x < 90; x += 4) { const d = Math.min(99, ...rows.map((r) => Math.hypot(r.x - x, r.y - y))); if (d > best.d) best = { x, y, d }; } return { x: best.x, y: best.y };
+  };
+  $('#addt').onclick = () => edit('floor_plan', null, { no: Math.max(0, ...tabs.map((r) => r.no)) + 1, seats: 4 }, spot()); $('#addm').onclick = () => edit('floor_mark', null, {}, spot());
+  $('#qr').onclick = (e) => act(e.target, () => printQR(tabs));
+  const put = (g, r, x, y) => { r.x = Math.round(Math.min(94, Math.max(6, x))); r.y = Math.round(Math.min(95, Math.max(5, y))); g.setAttribute('transform', `translate(${r.x} ${r.y})`); };
+  const keep = async (r) => { try { await db.save('floor_plan', { id: r.id, x: r.x, y: r.y }); } catch (x) { toast(say(x)); await floor(); } };
+  svg.onpointerdown = (e) => {
+    const g = e.target.closest('.spot'); if (!g) return; const r = of(g), k = 100 / svg.getBoundingClientRect().width, x0 = r.x, y0 = r.y; let moved = false; svg.setPointerCapture(e.pointerId);
+    svg.onpointermove = (m) => { const dx = m.clientX - e.clientX, dy = m.clientY - e.clientY; if (!moved && Math.hypot(dx, dy) < 6) return; moved = true; g.classList.add('drag'); put(g, r, +x0 + dx * k, +y0 + dy * k); };
+    svg.onpointerup = svg.onpointercancel = (u) => { svg.onpointermove = svg.onpointerup = svg.onpointercancel = null; g.classList.remove('drag'); if (moved) keep(r); else if (u.type === 'pointerup') open(r); };
+  };
+  svg.onkeydown = (e) => { const g = e.target.closest('.spot'), d = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[e.key]; if (!g) return; if (d) { e.preventDefault(); const r = of(g); put(g, r, +r.x + d[0], +r.y + d[1]); clearTimeout(g.t); g.t = setTimeout(() => keep(r), 500); } else if (e.key === 'Enter') open(of(g)); };
+}
+async function printQR(tabs) {
+  const { catQR } = await import('./qr.js'); $('#print').innerHTML = tabs.sort((a, b) => a.no - b.no).map((r) => `<div>${catQR(`${location.origin}/?table=${r.no}`)}<h2>Table ${r.no}</h2><p>Scannez, commandez, on arrive.</p></div>`).join('');
+  await document.fonts.load('40px Lalezar'); print();
+}
 async function table(t) {
   const F = FORMS[t], rows = await db.list(t, F.order);
   main(`<header><h1>${F.title}</h1><button class="b pri" id="new">Ajouter</button></header><div class="rows">${rows.map((r, i) => { const [im, a, b] = F.row(r, rows); return `<article>${im ? `<img src="${esc(im)}" alt="" loading="lazy">` : ''}<div><b>${esc(a)}</b><small>${esc(b)}</small></div><button class="b tog ${r[F.flag] ? 'on' : ''}" data-k="flag" data-i="${i}" aria-pressed="${!!r[F.flag]}">${r[F.flag] ? F.on : F.off}</button><span>${F.guests ? `<button class="b" data-k="guests" data-i="${i}">Inscrits</button>` : ''}${F.share ? `<button class="b" data-k="share" data-i="${i}">Partager</button>` : ''}<button class="b" data-k="edit" data-i="${i}">Modifier</button></span></article>`; }).join('') || '<p>Rien pour le moment.</p>'}</div>`);
@@ -45,20 +71,20 @@ async function shareIt(o) { const { share } = await import('./share.js'); if ((a
 async function guests(ev) { const g = (await db.list('event_guests')).filter((x) => x.event_id === ev.id); modal(`<h2>${esc(ev.title)}</h2><div class="rows">${g.map((x) => `<article><div><b>${esc(x.name)}</b><small>${esc(x.phone)}</small></div>${wa(x.phone, `Bonjour ${x.name}, on vous attend pour ${ev.title}, ${when(ev.starts_at)}. Garfield Coffee Shop`)}</article>`).join('') || '<p>Pas encore d’inscrits.</p>'}</div>`); }
 async function act(btn, fn) { btn.disabled = true; try { await fn(); } catch (e) { toast(say(e)); } finally { btn.disabled = false; } }
 const local = (d) => { const x = new Date(d || Date.now() + 864e5); return new Date(x - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); };
-function edit(t, r) {
-  const F = FORMS[t], v = r || { sort: 100, capacity: 0, weight: 10, win: true, [F.flag]: true };
+function edit(t, r, def, place) {
+  const F = FORMS[t], back = () => (F.view || table)(t), to = F.t || t, v = r || { sort: 100, capacity: 0, weight: 10, win: true, [F.flag]: true, ...def };
   const input = ([k, l, ty, o]) => { const q = `name="${k}" ${o === 1 ? 'required' : ''}`, x = esc(v[k] ?? ''); return ty === 'check' ? `<label class="chk"><input type="checkbox" name="${k}" ${v[k] ? 'checked' : ''}> ${l}</label>` : `<label>${l}${ty === 'select' ? `<select ${q}>${Object.entries(o).map(([a, b]) => `<option value="${a}" ${a === (v[k] ?? '') ? 'selected' : ''}>${b}</option>`).join('')}</select>` : ty === 'area' ? `<textarea ${q} maxlength="800">${x}</textarea>` : ty === 'file' ? `${v[k] && v.kind !== 'video' ? `<img class="prev" src="${x}" alt="">` : ''}<input type="file" name="${k}" accept="image/*${t === 'gallery' ? ',video/mp4,video/webm' : ''}" ${o === 1 && !v[k] ? 'required' : ''}>` : ty === 'date' ? `<input type="datetime-local" ${q} value="${local(v[k])}">` : `<input type="${ty === 'text' ? 'text' : 'number'}" ${q} ${ty === 'number' ? 'step="0.1" min="0"' : ty === 'int' ? 'step="1" min="0"' : 'maxlength="120"'} value="${x}">`}</label>`; };
   modal(`<h2>${r ? 'Modifier' : 'Ajouter'}</h2><form>${F.f.map(input).join('')}<p class="err" role="alert"></p><div class="foot">${r ? '<button type="button" class="b bad" id="del">Supprimer</button>' : ''}<button class="b pri">Enregistrer</button></div></form>`);
   const form = $('form', dlg);
   form.onsubmit = async (e) => {
     e.preventDefault(); const b = $('.pri', form); b.disabled = true; b.textContent = 'Envoi…'; $('.err', form).textContent = '';
     try {
-      const row = r ? { id: r.id } : {};
+      const row = r ? { id: r.id } : { ...place };
       for (const [k, , ty] of F.f) { const el = form.elements[k]; if (ty === 'file') { const f = el.files[0]; if (f) { row[k] = await db.upload(await shrink(f)); if (t === 'gallery') row.kind = f.type.startsWith('video/') ? 'video' : 'image'; } } else row[k] = ty === 'check' ? el.checked : ty === 'number' || ty === 'int' ? Number(el.value) : ty === 'date' ? new Date(el.value).toISOString() : el.value.trim(); }
-      await db.save(t, row); dlg.close(); toast('Enregistré.'); await table(t);
+      await db.save(to, row); dlg.close(); toast('Enregistré.'); await back();
     } catch (x) { $('.err', form).textContent = say(x); } finally { b.disabled = false; b.textContent = 'Enregistrer'; }
   };
-  if (r) $('#del').onclick = (e) => confirm('Supprimer définitivement ?') && act(e.target, async () => { await db.del(t, r.id); dlg.close(); await table(t); });
+  if (r) $('#del').onclick = (e) => confirm(F.gone || 'Supprimer définitivement ?') && act(e.target, async () => { await db.del(to, r.id); dlg.close(); await back(); });
 }
 
 /* ---------- Orders ---------- */
@@ -85,8 +111,9 @@ function orders(open, all) {
 /* ---------- Other screens ---------- */
 const ST = { new: 'À confirmer', confirmed: 'Confirmée', done: 'Venue', cancelled: 'Annulée' };
 async function books() {
+  const live = (r) => ['new', 'confirmed'].includes(r.status);
   const rows = (await db.list('reservations', 'at', false, 300)).filter((r) => new Date(r.at) > Date.now() - 864e5).reverse();
-  main(`<header><h1>Réservations</h1></header><div class="rows">${rows.map((r) => `<article class="r-${r.status}"><div><b>${when(r.at)} · ${r.people} pers.</b><small>${esc(r.name)} · ${esc(r.phone)}${r.note ? ' · ' + esc(r.note) : ''}</small></div><select data-id="${r.id}" aria-label="Statut">${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${l}</option>`).join('')}</select><span>${wa(r.phone, `Bonjour ${r.name}, votre table pour ${r.people} chez Garfield Coffee Shop est confirmée : ${when(r.at)}. À bientôt !`)}</span></article>`).join('') || '<p>Aucune réservation à venir.</p>'}</div>`);
+  main(`<header><h1>Réservations</h1></header><div class="rows">${rows.map((r) => `<article class="r-${r.status}"><div><b>${when(r.at)} · ${r.people} pers.${r.table_no ? ` · Table ${r.table_no}` : ''}</b>${live(r) && r.table_no && rows.some((o) => o !== r && live(o) && o.table_no === r.table_no && Math.abs(new Date(o.at) - new Date(r.at)) < 54e5) ? '<strong class="err">Table réservée deux fois à cette heure</strong>' : ''}<small>${esc(r.name)} · ${esc(r.phone)}${r.note ? ' · ' + esc(r.note) : ''}</small></div><select data-id="${r.id}" aria-label="Statut">${Object.entries(ST).map(([k, l]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${l}</option>`).join('')}</select><span>${wa(r.phone, `Bonjour ${r.name}, votre table${r.table_no ? ` n° ${r.table_no}` : ''} pour ${r.people} chez Garfield Coffee Shop est confirmée : ${when(r.at)}. À bientôt !`)}</span></article>`).join('') || '<p>Aucune réservation à venir.</p>'}</div>`);
   $('.rows').onchange = (e) => act(e.target, async () => { await db.save('reservations', { id: e.target.dataset.id, status: e.target.value }); toast('Statut mis à jour.'); await books(); });
 }
 async function scan() {
@@ -129,16 +156,15 @@ async function team() {
   $('.inl').onsubmit = (e) => { e.preventDefault(); const f = e.target; act($('button', f), async () => { await db.rpc('set_team', { p_email: f.e.value, p_role: f.r.value }); await team(); }); };
   $('.rows').onclick = (e) => { const b = e.target.closest('[data-e]'); if (b && confirm('Retirer cet accès ?')) act(b, async () => { await db.rpc('set_team', { p_email: b.dataset.e, p_role: null }); await team(); }); };
 }
-const SET = [['phone', 'Téléphone', 'tel'], ['whatsapp', 'WhatsApp', 'tel'], ['email', 'E-mail', 'email'], ['address', 'Adresse', 'text'], ['open', 'Ouverture', 'time'], ['close', 'Fermeture', 'time'], ['instagram', 'Lien Instagram', 'url'], ['facebook', 'Lien Facebook', 'url'], ['google_url', 'Lien des avis Google', 'url'], ['map_query', 'Position (latitude,longitude)', 'text'], ['stamps_needed', 'Tampons pour une boisson offerte', 'number'], ['tables', 'Nombre de tables', 'number'], ['seats', 'Places réservables en même temps', 'number'], ['orders_open', 'Commandes en ligne ouvertes', 'check'], ['prices_final', 'Prix confirmés (cache la mention « indicatifs »)', 'check']];
+const SET = [['phone', 'Téléphone', 'tel'], ['whatsapp', 'WhatsApp', 'tel'], ['email', 'E-mail', 'email'], ['address', 'Adresse', 'text'], ['open', 'Ouverture', 'time'], ['close', 'Fermeture', 'time'], ['instagram', 'Lien Instagram', 'url'], ['facebook', 'Lien Facebook', 'url'], ['google_url', 'Lien des avis Google', 'url'], ['map_query', 'Position (latitude,longitude)', 'text'], ['stamps_needed', 'Tampons pour une boisson offerte', 'number'], ['seats', 'Places pour les grands groupes (sans table choisie)', 'number'], ['orders_open', 'Commandes en ligne ouvertes', 'check'], ['prices_final', 'Prix confirmés (cache la mention « indicatifs »)', 'check']];
 async function settings() {
   const s = Object.fromEntries((await db.list('settings', 'key')).map((r) => [r.key, r.value]));
-  main(`<header><h1>Réglages</h1><button class="b" id="qr">Imprimer les QR des tables</button></header><form class="set">${SET.map(([k, l, ty]) => (ty === 'check' ? `<label class="chk"><input type="checkbox" name="${k}" ${s[k] === '1' ? 'checked' : ''}> ${l}</label>` : `<label>${l}<input name="${k}" type="${ty}" ${ty === 'number' ? 'min="1" max="200" required' : ty === 'time' ? 'required' : ''} value="${esc(s[k])}"></label>`)).join('')}<button class="b pri">Enregistrer</button></form>`);
+  main(`<header><h1>Réglages</h1><a class="b" href="/affiche.html" target="_blank">Affiche A4 avec QR</a></header><form class="set">${SET.map(([k, l, ty]) => (ty === 'check' ? `<label class="chk"><input type="checkbox" name="${k}" ${s[k] === '1' ? 'checked' : ''}> ${l}</label>` : `<label>${l}<input name="${k}" type="${ty}" ${ty === 'number' ? 'min="1" max="200" required' : ty === 'time' ? 'required' : ''} value="${esc(s[k])}"></label>`)).join('')}<button class="b pri">Enregistrer</button></form>`);
   $('.set').onsubmit = (e) => { e.preventDefault(); const f = e.target; act($('.pri', f), async () => { for (const [k, , ty] of SET) { const v = ty === 'check' ? (f.elements[k].checked ? '1' : '0') : f.elements[k].value.trim(); if (v !== s[k]) { await db.save('settings', { key: k, value: v }, 'key'); s[k] = v; } } toast('Réglages enregistrés.'); }); };
-  $('#qr').onclick = (e) => act(e.target, async () => { const q = await import('qrcode'), n = Math.min(200, +s.tables || 12); $('#print').innerHTML = (await Promise.all(Array.from({ length: n }, async (_, i) => `<div><img src="/img/badge.webp" alt=""><h2>Table ${i + 1}</h2><img src="${await q.toDataURL(`${location.origin}/?table=${i + 1}#menu`, { width: 420, margin: 1 })}" alt=""><p>Scannez, commandez, on arrive.</p></div>`))).join(''); await Promise.all($$('#print img').map((i) => i.decode())); print(); });
 }
 
 /* ---------- Shell ---------- */
-const NAV = [['orders', 'Commandes', null], ['books', 'Réservations', books], ['scan', 'Scanner', scan], ['clients', 'Clients', clients], ['stats', 'Bilan', stats, 1], ['menu_items', 'Menu', () => table('menu_items'), 1], ['events', 'Événements', () => table('events'), 1], ['gallery', 'Photos', () => table('gallery'), 1], ['reviews', 'Avis', reviews, 1], ['prizes', 'Roue', () => table('prizes'), 1], ['team', 'Équipe', team, 1], ['settings', 'Réglages', settings, 1]];
+const NAV = [['orders', 'Commandes', null], ['books', 'Réservations', books], ['scan', 'Scanner', scan], ['clients', 'Clients', clients], ['stats', 'Bilan', stats, 1], ['floor', 'Plan de salle', floor, 1], ['menu_items', 'Menu', () => table('menu_items'), 1], ['events', 'Événements', () => table('events'), 1], ['gallery', 'Photos', () => table('gallery'), 1], ['reviews', 'Avis', reviews, 1], ['prizes', 'Roue', () => table('prizes'), 1], ['team', 'Équipe', team, 1], ['settings', 'Réglages', settings, 1]];
 const main = (h) => { $('main').innerHTML = h; };
 async function go(v) {
   stopCam?.(); stopCam = null; view = v; $$('nav button').forEach((b) => b.setAttribute('aria-current', b.dataset.v === v)); $(`nav [data-v=${v}]`)?.scrollIntoView({ inline: 'center', block: 'nearest' }); main('<p class="mute">Chargement…</p>');

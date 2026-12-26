@@ -1,0 +1,10 @@
+import QR from 'qrcode';
+// A QR held by the cat. Level Q survives the face in the middle; dark on cream with a full quiet zone keeps it readable.
+export function catQR(text) {
+  const { modules: m } = QR.create(text, { errorCorrectionLevel: 'Q' }), n = m.size, z = 4, W = n + z * 2, hole = Math.floor(n * 0.2) | 1, a = (n - hole) / 2, b = a + hole, eye = (x, y) => (x < 7 && y < 7) || (x > n - 8 && y < 7) || (x < 7 && y > n - 8);
+  let dots = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m.get(y, x) && !eye(x, y) && !(x >= a && x < b && y >= a && y < b)) dots += `M${x + 0.36} ${y}h.28q.36 0 .36.36v.28q0 .36-.36.36h-.28q-.36 0-.36-.36v-.28q0-.36.36-.36`;
+  const eyes = [[0, 0], [n - 7, 0], [0, n - 7]].map(([x, y]) => `<rect x="${x + 0.5}" y="${y + 0.5}" width="6" height="6" rx="1.9" fill="none" stroke="#06291f"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx="1.1" fill="#06291f"/>`).join('');
+  const k = W / 41, ear = (s) => `<g transform="translate(${W / 2} 0) scale(${s * k} ${k})"><path d="M22 6C23-4 21-11 17-15 11-12 6-7 3 0v6Z" fill="#f47b20"/><path d="M18.5 2C19-3 18-7 16-10 13-8 10-5 8 0Z" fill="#ffc48a"/><path d="M23 8l7-2M23 12h7M23 16l7 2" stroke="#fff1d6" stroke-width=".7" stroke-linecap="round"/><g fill="#f47b20" stroke="#c95d10" stroke-width=".5"><path d="M7 43c0-5 2-7 5.5-7s5.5 2 5.5 7-2 5-5.5 5-5.5 0-5.5-5Z"/><path d="M10.7 43.5v3M14.3 43.5v3" fill="none" stroke-linecap="round"/></g></g>`;
+  // Ears and whiskers sit behind the plate; the paws stay in the border under it.
+  return `<svg class="catqr" xmlns="http://www.w3.org/2000/svg" viewBox="${-10.5 * k} ${-16 * k} ${W + 21 * k} ${W + 24 * k}" role="img" aria-label="QR">${ear(1)}${ear(-1)}<rect x="${-1.6 * k}" y="${-1.6 * k}" width="${W + 3.2 * k}" height="${W + 3.2 * k}" rx="${6.5 * k}" fill="#f47b20"/><rect width="${W}" height="${W}" rx="${5 * k}" fill="#fff1d6"/><g transform="translate(${z} ${z})"><path d="${dots}" fill="#06291f"/>${eyes}<image href="/img/cat.svg" x="${a + 0.2}" y="${a + 0.4}" width="${hole - 0.4}" height="${hole - 0.4}"/></g></svg>`;
+}

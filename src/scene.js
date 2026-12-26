@@ -37,10 +37,12 @@ export async function startScene(canvas, stage, { onCat, calm }) {
   const ray = new THREE.Raycaster(), hit = (e) => { const b = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), cam); return ray.intersectObject(cat.children[0]).length ? 'cat' : ray.intersectObject(part.liquid).length ? 'cup' : null; };
   stage.addEventListener('click', (e) => { if (e.target.closest('a,button')) return; const h = hit(e); if (h === 'cat') { happy = 1.6; onCat(e); } else if (h === 'cup') spin += Math.PI * 2; });
 
+  // On phones the cat sits on the headline, wherever that lands on this screen.
+  const h1 = stage.querySelector('h1'), sit = (s) => { const b = stage.getBoundingClientRect().top, h = canvas.clientHeight; return ((h - (h1.getBoundingClientRect().top - b)) / h) * 2 * hh + 0.8 * s; };
   // Poses for scroll steps 0..3: [cup x, cup y, cup scale, tilt, boss x, boss y, boss scale]. x in half-widths, boss y above the bottom edge.
   const poses = () => wide
     ? [[0.46, 0, 1, -0.12, 0.8, 0.72, 0.72], [-0.44, 0.05, 0.86, 0.1, -1.6, -1, 0.7], [0.44, 0, 1, -0.1, 1.7, -1, 0.7], [1.75, 0, 0.9, -0.5, 0.44, 1.75, 1.75]]
-    : [[-0.08, 0.95, 0.6, -0.1, 0.92, 3.55, 0.46], [0, 0.75, 0.6, 0.06, -2, -1, 0.5], [0, 0.72, 0.74, -0.08, 2, -1, 0.5], [2.6, 0.6, 0.7, -0.5, 0, 2.75, 1.0]];
+    : [[0.5, 0.95, 0.58, -0.1, -0.5, sit(0.4), 0.4], [0, 0.75, 0.6, 0.06, -2, -1, 0.5], [0, 0.72, 0.74, -0.08, 2, -1, 0.5], [2.6, 0.6, 0.7, -0.5, 0, 2.75, 1.0]];
   const ease = (x) => x * x * (3 - 2 * x), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
 
   function frame(now) {

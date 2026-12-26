@@ -7,5 +7,5 @@ Vite, Three.js et Supabase. `npm install`, `npm run dev`, `npm test`, `npm run b
 1. Supabase > SQL Editor : coller et lancer `supabase/schema.sql`.
 2. Supabase > Authentication > Users > Add user (cocher « Auto Confirm User »).
 3. Mettre cet e-mail dans `supabase/premier-admin.sql` et le lancer.
-4. Entrer sur `/admin`, puis Réglages : téléphone, e-mail, WhatsApp, tables. Menu : vrais prix.
+4. Entrer sur `/admin`, puis Réglages : téléphone, e-mail, WhatsApp. Plan de salle : vos vraies tables. Menu : vrais prix.
 5. Lancement officiel : cocher « Prix confirmés » et retirer `X-Robots-Tag` de `netlify.toml`.

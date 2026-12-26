@@ -10,7 +10,7 @@ const DB = {
   event_guests: [{ id: 1, event_id: 1, name: 'Exemple A', phone: '20 000 001' }, { id: 2, event_id: 1, name: 'Exemple B', phone: '20 000 002' }],
   reviews: [{ id: 1, name: 'Exemple A', rating: 5, comment: 'Exemple d’avis en attente de validation.', approved: false, created_at: ago(90) }],
   orders: [ord(24, 'Exemple A', 'table', 4, it([5, 2], [19, 1]), 'new', 2, 'Sans sucre'), ord(23, 'Exemple B', 'pickup', null, it([12, 1], [20, 2]), 'preparing', 9), ord(22, 'Exemple C', 'table', 7, it([10, 1], [18, 1]), 'ready', 15), ord(21, 'Exemple D', 'table', 2, it([6, 2], [21, 1]), 'done', 60), ord(20, 'Exemple E', 'pickup', null, it([1, 3]), 'done', 130)],
-  reservations: [{ id: 'r1', name: 'Exemple A', phone: '20 000 001', at: inn(5), people: 4, note: 'Près du chat', status: 'new' }, { id: 'r2', name: 'Exemple B', phone: '20 000 002', at: inn(27), people: 2, note: '', status: 'confirmed' }],
+  reservations: [{ id: 'r1', name: 'Exemple A', phone: '20 000 001', at: inn(5), people: 4, table_no: 5, note: 'Près du chat', status: 'new' }, { id: 'r2', name: 'Exemple B', phone: '20 000 002', at: inn(27), people: 2, table_no: 3, note: '', status: 'confirmed' }],
   cards: [{ id: 'c1', name: 'Exemple A', phone: '20000001', stamps: 7, total: 25, gifts: 2, created_at: ago(9999) }, { id: 'c2', name: 'Exemple B', phone: '20000002', stamps: 9, total: 9, gifts: 0, created_at: ago(5000) }],
   wins: [],
 };

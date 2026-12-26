@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Garfield | Affiche A4</title>
+<style>
+@import '@fontsource/lalezar'; @import '@fontsource-variable/rubik'; @page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; } html { font-size: 1mm; } body { background: #041d16; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+main { position: relative; width: 210mm; height: 297mm; margin: auto; overflow: hidden; isolation: isolate; color: #fff1d6; font: 500 5.4rem/1.35 'Rubik Variable', sans-serif; text-align: center; background: radial-gradient(circle at 50% 56%, #ffa93d66, transparent 52%), #0b4a3a; }
+.tiles { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; } h1, h2, b { font-family: Lalezar, sans-serif; font-weight: 400; line-height: .86; }
+h1 { font-size: 53rem; color: #f47b20; letter-spacing: -.02em; margin: 19mm -10mm 0; white-space: nowrap; } h2 { font-size: 23rem; margin-top: -1mm; } .sub { font-size: 6.4rem; margin-top: 1mm; }
+.catqr { position: absolute; left: 50%; top: 105mm; width: 138mm; margin-left: -69mm; filter: drop-shadow(0 4mm 5mm #0007); }
+.cup { position: absolute; height: 96mm; filter: drop-shadow(0 4mm 4mm #0008); } .c1 { left: -17mm; top: 158mm; rotate: -9deg; } .c2 { right: -17mm; top: 158mm; rotate: 9deg; }
+.band { position: absolute; inset: auto 0 0; background: #f47b20; color: #06291f; padding: 8mm 10mm 10mm; } .band b { display: block; font-size: 10.6rem; white-space: nowrap; margin-bottom: 1.5mm; } .band p { font-size: 5.4rem; font-weight: 600; }
+.go { display: block; margin: 20px auto; font: 600 16px 'Rubik Variable', sans-serif; padding: 14px 24px; border: 0; border-radius: 12px; background: #f47b20; color: #06291f; cursor: pointer; } @media print { .go { display: none; } }
+</style></head>
+<body><button class="go" onclick="print()">Imprimer ou enregistrer en PDF</button>
+<main><svg class="tiles" aria-hidden="true"></svg>
+<h1>GARFIELD</h1><h2>Scannez le chat.</h2><p class="sub">Menu, commande, réservation, carte fidélité et jeux.</p>
+<img class="cup c1" src="/img/menu/iced-caramel.webp" alt=""><img class="cup c2" src="/img/menu/iced-matcha.webp" alt=""><div id="qr"></div>
+<div class="band"><b>Good drinks. Good mood. Good moments.</b><p id="info"></p></div></main>
+<script type="module">
+import { catQR } from '/src/qr.js'; import { load, esc } from '/src/api.js';
+const $ = (s) => document.querySelector(s), tones = ['#0f5a46', '#0c5040', '#126650', '#0d5542', '#0b4b3b'];
+$('.tiles').innerHTML = Array.from({ length: 96 }, (_, i) => `<rect x="${(i % 12) * 17.5 + 0.25}mm" y="${((i / 12) | 0) * 37.2 + 0.25}mm" width="17mm" height="36.7mm" fill="${tones[((i % 12) * 3 + ((i / 12) | 0) * 2) % 5]}" opacity=".6"/>`).join('');
+$('#qr').innerHTML = catQR(location.origin + '/'); // follows the domain: reprint after a domain change
+const { settings: S } = await load(), ig = S.instagram.match(/instagram\.com\/([\w.]+)/)?.[1];
+$('#info').innerHTML = esc(S.address) + '<br>' + [`Tous les jours, ${S.open} à ${S.close}`, S.phone, ig && '@' + ig].filter(Boolean).map(esc).join(' · '); document.body.dataset.ready = 1;
+</script></body></html>

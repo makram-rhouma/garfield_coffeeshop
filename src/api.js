@@ -13,14 +13,15 @@ export const rpc = (fn, args) => call('rpc/' + fn, { method: 'POST', body: JSON.
 
 export async function load() {
   try {
-    const [settings, menu_items, events, gallery, reviews, prizes] = await Promise.all(['settings?select=*', 'menu_items?select=*&order=sort',
-      `events?select=*&order=starts_at&starts_at=gt.${new Date().toISOString()}`, 'gallery?select=*&order=sort', 'reviews?select=*&order=created_at.desc&limit=30', 'prizes?select=id,label,win&order=id'].map((p) => call(p)));
-    const d = { settings: { ...SEED.settings, ...Object.fromEntries(settings.map((s) => [s.key, s.value])) }, menu_items, events, gallery, reviews, prizes };
+    const [settings, menu_items, events, gallery, reviews, prizes, floor_plan] = await Promise.all(['settings?select=*', 'menu_items?select=*&order=sort',
+      `events?select=*&order=starts_at&starts_at=gt.${new Date().toISOString()}`, 'gallery?select=*&order=sort', 'reviews?select=*&order=created_at.desc&limit=30', 'prizes?select=id,label,win&order=id'].map((p) => call(p)).concat(
+      call('floor_plan?select=*&order=no').catch((e) => { if (e.code === 'PGRST205') return []; throw e; }))); // database set up before the room plan existed
+    const d = { settings: { ...SEED.settings, ...Object.fromEntries(settings.map((s) => [s.key, s.value])) }, menu_items, events, gallery, reviews, prizes, floor_plan };
     localStorage.gfData = JSON.stringify(d); return d;
   } catch (e) {
     // PGRST205 / 42P01: schema.sql was never run, so this is the mock-up with example content.
     if (['PGRST205', '42P01'].includes(e.code) || !localStorage.gfData) return { ...SEED, demo: true };
-    return JSON.parse(localStorage.gfData);
+    return { floor_plan: [], ...JSON.parse(localStorage.gfData) };
   }
 }
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

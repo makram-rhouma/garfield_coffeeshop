@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="aeb-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Garfield Coffee Shop, Ariana Soghra | Coffee, matcha &amp; more</title>
+<meta name="description" content="Café, matcha et pâtisseries à Ariana Soghra. Menu, commande en ligne, réservation, carte fidélité, jeux et événements. Ouvert tous les jours, 07:00 à 01:30.">
+<meta name="theme-color" content="#0b4a3a">
+<meta property="og:title" content="Garfield Coffee Shop">
+<meta property="og:description" content="Good drinks. Good mood. Good moments. Ariana Soghra.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/img/og.jpg">
+<link rel="icon" href="/img/badge.webp"><link rel="apple-touch-icon" href="/img/icon.png"><link rel="manifest" href="/manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CafeOrCoffeeShop","name":"Garfield Coffee Shop","address":{"@type":"PostalAddress","streetAddress":"46 Approche Jaafer, Cebalat","addressLocality":"Ariana","postalCode":"2081","addressCountry":"TN"},"geo":{"@type":"GeoCoordinates","latitude":36.8960413,"longitude":10.1811184},"openingHours":"Mo-Su 07:00-01:30","sameAs":["https://www.instagram.com/garfield_coffeeshop"]}</script>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#home"><img src="/img/logo.jpg" alt="Garfield Coffee Shop" width="46" height="46"></a>
+  <nav class="links"><a href="#menu" data-t="menu"></a><a href="#play" data-t="play"></a><a href="#card" data-t="card"></a><a href="#events" data-t="events"></a><a href="#visit" data-t="visit"></a></nav>
+  <select id="lang" aria-label="Langue"></select>
+  <a class="btn small ghost" href="#book" data-t="book"></a>
+  <button class="btn small cartbtn" data-act="cart"><span data-t="cart"></span> <b id="count">0</b></button>
+</header>
+
+<main>
+  <div class="stage" id="home">
+    <div class="sticky"><div class="word" aria-hidden="true">GARFIELD</div><img class="poster" src="/img/menu/iced-caramel.webp" alt=""><canvas id="gl" aria-hidden="true"></canvas></div>
+    <section class="step hero"><div>
+      <h1><span data-t="hero1"></span><span data-t="hero2"></span><span data-t="hero3"></span></h1>
+      <p data-t="heroSub"></p>
+      <div class="row"><a class="btn" href="#menu" data-t="order"></a><a class="btn ghost" href="#book" data-t="book"></a></div>
+      <p class="status" id="status"></p>
+    </div></section>
+    <section class="step end"><div><h2 data-t="s1t"></h2><p data-t="s1"></p></div></section>
+    <section class="step"><div><h2 data-t="s2t"></h2><p data-t="s2"></p></div></section>
+    <section class="step"><div><h2 data-t="s3t"></h2><p data-t="s3"></p></div></section>
+  </div>
+
+  <section class="menu" id="menu"><div class="awning" aria-hidden="true"></div><div class="wrap">
+    <h2 data-t="menuT"></h2><div class="chips" id="cats"></div><p class="hint" id="draft" hidden data-t="draft"></p><div class="grid" id="items"></div>
+  </div></section>
+
+  <section class="quiz" id="quiz"><div class="wrap split">
+    <div><h2 data-t="quizT"></h2><p data-t="quiz"></p><button class="btn" data-act="quiz" data-t="start"></button></div>
+    <div class="fan" aria-hidden="true"><img src="/img/menu/iced-matcha.webp" alt=""><img src="/img/menu/frappe-fraise.webp" alt=""><img src="/img/menu/mangue.webp" alt=""></div>
+  </div></section>
+
+  <section class="play" id="play"><div class="wrap"><h2 data-t="gamesT"></h2><div class="arcade">
+    <button data-act="game" data-g="catch"><i class="g-catch"><img src="/img/cat.webp" alt=""></i><b data-t="catchT"></b><span data-t="catch"></span></button>
+    <button data-act="game" data-g="mem"><i class="g-mem"><img src="/img/menu/cookie.webp" alt=""><img src="/img/menu/matcha.webp" alt=""></i><b data-t="memT"></b><span data-t="mem"></span></button>
+    <button data-act="game" data-g="wheel"><i class="g-wheel"></i><b data-t="wheelT"></b><span data-t="wheel"></span></button>
+  </div></div></section>
+
+  <section class="loyal" id="card"><div class="wrap split"><div><h2 data-t="cardT"></h2><p data-t="cardP"></p><div id="cardside"></div></div><div id="cardbox"></div></div></section>
+
+  <section class="events" id="events"><div class="wrap"><h2 data-t="eventsT"></h2><div id="evlist"></div></div></section>
+
+  <section class="vibes" id="vibes"><div class="wrap">
+    <svg class="neon" viewBox="0 0 300 330" role="img" aria-label="Coffee, cats, good vibes"><path pathLength="1" d="M60 300C30 270 24 210 34 150 30 100 36 50 46 20c22 14 40 34 52 56 34-8 70-8 104 0 12-22 30-42 52-56 10 30 16 80 12 130 10 60 4 120-26 150-50 24-130 24-180 0ZM10 170l34 6M8 200l36-4M290 170l-34 6M292 200l-36-4"/><g><text x="150" y="140">COFFEE</text><text x="150" y="184">CATS</text><text x="150" y="228">GOOD</text><text x="150" y="272">VIBES</text></g></svg>
+    <h2 data-t="vibesT"></h2></div><div class="reel" id="gallery" tabindex="0" aria-label="Photos"></div></section>
+
+  <section class="reviews" id="reviews"><div class="wrap"><h2 data-t="revT"></h2><div id="revlist"></div><div class="row"><button class="btn" data-act="review" data-t="rate"></button><a class="btn dark" id="google" target="_blank" rel="noopener" data-t="rateG"></a></div></div></section>
+
+  <section class="book" id="book"><div class="wrap split"><div><h2 data-t="bookT"></h2><p data-t="bookP"></p></div><form id="bookform" class="form"></form></div></section>
+
+  <section class="visit" id="visit"><div class="wrap split"><div><h2 data-t="visit"></h2><dl id="contact"></dl><div class="row" id="contactbtn"></div></div><iframe id="map" title="Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div></section>
+</main>
+<footer><img src="/img/logo.jpg" alt="" width="64" height="64" loading="lazy"><p>Good drinks. Good mood. Good moments.</p><p><a id="ig" target="_blank" rel="noopener">Instagram</a> <a id="fb" target="_blank" rel="noopener">Facebook</a> <a href="/admin.html" data-t="team"></a></p></footer>
+
+<nav class="dock"><a href="#home" data-t="home"></a><a href="#menu" data-t="menu"></a><button data-act="cart"><span data-t="cart"></span><b id="count2">0</b></button><a href="#play" data-t="play"></a><a href="#card" data-t="card"></a></nav>
+<dialog id="sheet"><button class="x" data-act="close" data-tl="close">×</button><div id="sheetbody"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
